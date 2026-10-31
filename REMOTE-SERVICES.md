@@ -14,13 +14,13 @@ The local setup uses Ollama at `127.0.0.1:11434` and the sample WebSocket server
 
 ## ECU stream
 
-The demo stream server is a separate Node process, not part of Vercel's serverless deployment. Run it on an always-on host and put a `wss://` WebSocket endpoint in Vercel's `VITE_ECU_STREAM_URL` build environment variable. For example:
+The demo stream server is a separate Node process, not part of Vercel's serverless deployment. Run it on an always-on host with `ECU_STREAM_HOST=0.0.0.0` and `ECU_STREAM_PORT` set to the port provided by that host. Put a `wss://` WebSocket endpoint in Vercel's `VITE_ECU_STREAM_URL` build environment variable. For example:
 
 ```text
 wss://ecu-demo.example.com/stream?scenario=frontal_collision
 ```
 
-The site will prefill this address in the ECU stream field. `VITE_` values are visible to every site visitor: only use a public URL for synthetic demo data. Real vehicle telemetry requires an authenticated gateway that issues short-lived access credentials and restricts who can connect. Redeploy after changing the value.
+The site will prefill this address in the ECU stream field. `VITE_` values are visible to every site visitor: only use a public URL for synthetic demo data. Real vehicle telemetry requires an authenticated gateway that issues short-lived access credentials and restricts who can connect. Terminate TLS at the host's HTTPS/WebSocket proxy to provide `wss://`, and redeploy after changing the value.
 
 ## Local development
 
@@ -28,4 +28,4 @@ Keep `OLLAMA_HOST` unset (or set it to `http://127.0.0.1:11434`), start Ollama, 
 
 ## Before opening the endpoints to the public
 
-Add authentication and request limits at the service gateway, restrict Ollama to the required routes, and monitor usage. The app's `/api/ollama/analyze` route is callable by website visitors, so an unrestricted public deployment could let others consume the model server's capacity. The local ECU simulator binds to loopback by default; only change that binding on a remote host after configuring network access controls.
+The app applies a per-instance limit of six Ollama analyses per minute and caps analysis JSON requests at 64 KiB. This reduces accidental and basic abusive use; it is not a shared, account-level quota across serverless instances. Add gateway-level authentication or distributed rate limiting before serving sensitive or costly model capacity publicly. Restrict Ollama to the required routes and monitor usage. The ECU simulator binds to loopback by default; only bind it to `0.0.0.0` on a remote host after configuring network access controls.

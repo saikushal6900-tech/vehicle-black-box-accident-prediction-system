@@ -3,12 +3,12 @@ import type { LogEvent } from "@/lib/telemetry";
 import { Radio, Eye, Disc, Cpu, ShieldAlert, AlertTriangle, Info } from "lucide-react";
 
 export function CompactDiagnostics({ events }: { events: LogEvent[] }) {
-  const [filter, setFilter] = useState<"all" | "crit" | "warn">("all");
+  const [filter, setFilter] = useState<"all" | "critical" | "warn">("all");
 
   const sampleEvents: LogEvent[] = events.length > 0 ? events : [
     { id: 1, t: -4.2, level: "info", code: "SYS_INIT", message: "Telemetry hardware online. ECC memory OK." },
     { id: 2, t: -2.1, level: "warn", code: "TRACTION_SLIP", message: "Rear axle slip vector 14% compensated." },
-    { id: 3, t: -0.4, level: "crit", code: "IMU_PEAK", message: "Lateral G peak 1.82g. EDR snapshot saved." },
+    { id: 3, t: -0.4, level: "critical", code: "IMU_PEAK", message: "Lateral G peak 1.82g. EDR snapshot saved." },
   ];
 
   const filtered = sampleEvents.filter((ev) => {
@@ -119,9 +119,9 @@ export function CompactDiagnostics({ events }: { events: LogEvent[] }) {
               Warnings
             </button>
             <button
-              onClick={() => setFilter("crit")}
+              onClick={() => setFilter("critical")}
               className={`rounded px-2.5 py-1 transition cursor-pointer ${
-                filter === "crit" ? "bg-destructive/20 text-destructive font-bold" : "text-muted-foreground hover:text-foreground"
+                filter === "critical" ? "bg-destructive/20 text-destructive font-bold" : "text-muted-foreground hover:text-foreground"
               }`}
             >
               Critical
@@ -136,7 +136,7 @@ export function CompactDiagnostics({ events }: { events: LogEvent[] }) {
             </div>
           ) : (
             filtered.map((ev) => {
-              const isCrit = ev.level === "crit";
+              const isCrit = ev.level === "critical";
               const isWarn = ev.level === "warn";
               return (
                 <div key={ev.id} className="flex items-center justify-between py-2 text-xs font-mono">

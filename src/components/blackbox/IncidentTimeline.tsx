@@ -14,8 +14,8 @@ export function IncidentTimeline({ events }: { events: LogEvent[] }) {
     { id: 1, t: -5.0, level: "info", code: "SYS_READY", message: "Telemetry systems initialized and recording." },
     { id: 2, t: -3.2, level: "warn", code: "BRK_TEMP", message: "Brake temperatures exceeding optimal threshold." },
     { id: 3, t: -1.5, level: "warn", code: "TRC_LOSS", message: "Traction control engaged: rear axle slip detected." },
-    { id: 4, t: -0.2, level: "crit", code: "BRK_FAIL", message: "Hydraulic pressure loss in primary brake circuit." },
-    { id: 5, t: 0.0, level: "crit", code: "IMU_COLLISION", message: "Lateral G-force peak 1.8g. Collision event registered." },
+    { id: 4, t: -0.2, level: "critical", code: "BRK_FAIL", message: "Hydraulic pressure loss in primary brake circuit." },
+    { id: 5, t: 0.0, level: "critical", code: "IMU_COLLISION", message: "Lateral G-force peak 1.8g. Collision event registered." },
   ];
 
   useGSAP(() => {
@@ -74,7 +74,7 @@ export function IncidentTimeline({ events }: { events: LogEvent[] }) {
         <div className="space-y-24">
           {displayEvents.map((ev, i) => {
             const isLeft = i % 2 === 0;
-            const isCrit = ev.level === "crit";
+            const isCrit = ev.level === "critical";
             const isWarn = ev.level === "warn";
             
             let colorClass = "text-foreground";

@@ -45,7 +45,7 @@ function StatVisual({ label, value, status }: { label: string; value: number; st
       "1": [19, 12], "2": [19, 40], "3": [32, 12], "4": [32, 40],
       "5": [45, 12], "6": [45, 40], N: [32, 26], R: [10, 12],
     };
-    const [x, y] = positions[gear] ?? positions.N!;
+    const [x, y] = positions[gear] ?? positions["N"]!;
     return (
       <div className="telemetry-stat-visual" aria-hidden="true">
         <svg viewBox="0 0 64 52" className="stat-gear-svg">

@@ -1,5 +1,6 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import type { Plugin } from "vite";
+import { isAnalysisPayload, isOllamaRateLimited, OLLAMA_MAX_BODY_BYTES } from "./src/lib/ollamaRequestGuard";
 
 function matlabApiPlugin(): Plugin {
   return {
@@ -16,17 +17,58 @@ function matlabApiPlugin(): Plugin {
             return;
           }
           if (url.startsWith("/api/ollama/analyze") && req.method === "POST") {
-            let body = "";
-            req.on("data", (chunk) => { body += chunk; if (body.length > 1_000_000) req.destroy(); });
+            const forwardedFor = req.headers["x-vercel-forwarded-for"] ?? req.headers["x-forwarded-for"] ?? req.socket.remoteAddress ?? "unknown";
+            const forwardedValue = Array.isArray(forwardedFor) ? forwardedFor[0] ?? "unknown" : forwardedFor;
+            const clientKey = forwardedValue.split(",")[0]?.trim() || "unknown";
+            const sendJson = (status: number, data: unknown, headers: Record<string, string> = {}) => {
+              res.statusCode = status;
+              res.setHeader("Content-Type", "application/json");
+              res.setHeader("Cache-Control", "no-store");
+              for (const [name, value] of Object.entries(headers)) res.setHeader(name, value);
+              res.end(JSON.stringify(data));
+            };
+            if (isOllamaRateLimited(clientKey)) {
+              sendJson(429, { error: "Analysis request limit reached. Please wait a minute and try again." }, { "Retry-After": "60" });
+              req.resume();
+              return;
+            }
+            if (Number(req.headers["content-length"] ?? 0) > OLLAMA_MAX_BODY_BYTES) {
+              sendJson(413, { error: "Request body is too large." });
+              req.resume();
+              return;
+            }
+            const chunks: Buffer[] = [];
+            let bodyBytes = 0;
+            let tooLarge = false;
+            req.on("data", (chunk: Buffer) => {
+              if (tooLarge) return;
+              bodyBytes += chunk.byteLength;
+              if (bodyBytes > OLLAMA_MAX_BODY_BYTES) {
+                tooLarge = true;
+                chunks.length = 0;
+                return;
+              }
+              chunks.push(chunk);
+            });
             req.on("end", async () => {
+              if (tooLarge) {
+                sendJson(413, { error: "Request body is too large." });
+                return;
+              }
               try {
-                const result = await analyzeWithOllama(JSON.parse(body));
-                res.setHeader("Content-Type", "application/json");
-                res.end(JSON.stringify(result));
+                const body: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+                if (!isAnalysisPayload(body)) {
+                  sendJson(400, { error: "The analysis request is missing required telemetry fields." });
+                  return;
+                }
+                const result = await analyzeWithOllama(body as Parameters<typeof analyzeWithOllama>[0]);
+                sendJson(200, result);
               } catch (err) {
-                res.statusCode = 503;
-                res.setHeader("Content-Type", "application/json");
-                res.end(JSON.stringify({ error: err instanceof Error ? err.message : String(err) }));
+                if (err instanceof SyntaxError) {
+                  sendJson(400, { error: "Provide a valid JSON analysis request." });
+                  return;
+                }
+                sendJson(503, { error: err instanceof Error ? err.message : String(err) });
               }
             });
             return;

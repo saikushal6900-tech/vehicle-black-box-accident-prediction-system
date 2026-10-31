@@ -1,7 +1,9 @@
 // Parse a real black-box / ECU / CAN-bus log (CSV or JSON) into Frame[].
 import { computeRiskScore, initialFrame, type Frame } from "./telemetry";
 
-const ALIASES: Record<keyof Frame | "tyreFl" | "tyreFr" | "tyreRl" | "tyreRr", string[]> = {
+type AliasKey = Exclude<keyof Frame, "gpsFix" | "postImpact"> | "tyreFl" | "tyreFr" | "tyreRl" | "tyreRr";
+
+const ALIASES: Record<AliasKey, string[]> = {
   t: ["t", "time", "time_s", "timestamp", "seconds", "elapsed", "sec"],
   speed: ["speed", "speed_kmh", "vehicle_speed", "vss", "velocity", "kph", "km/h"],
   rpm: ["rpm", "engine_rpm", "engine_speed", "n_eng"],
@@ -202,7 +204,7 @@ export function rowToFrame(r: Record<string, number>, prev: Frame, i: number): F
       gear: 0,
       lat: prev.lat,
       lon: prev.lon,
-      gpsFix: prev.gpsFix,
+      gpsFix: prev.gpsFix ?? gpsFix,
       heading: prev.heading,
       accelX: 0,
       accelY: 0,

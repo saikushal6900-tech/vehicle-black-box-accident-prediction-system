@@ -137,7 +137,7 @@ function BlackBox() {
   const [matlabLocal, setMatlabLocal] = useState<MatlabLocalState | null>(null);
   const [modalTab, setModalTab] = useState<"quick" | "console" | "report" | "code">("quick");
   const [filesSaved, setFilesSaved] = useState(false);
-  const [streamUrl, setStreamUrl] = useState(import.meta.env.VITE_ECU_STREAM_URL ?? "");
+  const [streamUrl, setStreamUrl] = useState(import.meta.env["VITE_ECU_STREAM_URL"] ?? "");
   const [liveStatus, setLiveStatus] = useState<LiveStatus>("idle");
   const [streamNote, setStreamNote] = useState<string | null>(null);
   const [ecuStatus, setEcuStatus] = useState<EcuStatus>("idle");
@@ -157,13 +157,13 @@ function BlackBox() {
       if (stored === "light" || stored === "dark") savedTheme = stored;
     } catch { /* Keep the default theme when storage is unavailable. */ }
     setTheme(savedTheme);
-    document.documentElement.dataset.theme = savedTheme;
+    document.documentElement.dataset["theme"] = savedTheme;
   }, []);
 
   const toggleTheme = () => {
     const nextTheme = theme === "dark" ? "light" : "dark";
     setTheme(nextTheme);
-    document.documentElement.dataset.theme = nextTheme;
+    document.documentElement.dataset["theme"] = nextTheme;
     try { window.localStorage.setItem("edr-dashboard-theme", nextTheme); } catch { /* Theme still changes for this session. */ }
   };
 

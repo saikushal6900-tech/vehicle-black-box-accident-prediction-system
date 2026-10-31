@@ -4,6 +4,7 @@ import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { executeMatlab, getMatlabInfo, launchMatlabDesktopGUI } from "./lib/matlabBridge";
 import { analyzeWithOllama, getOllamaStatus } from "./lib/ollamaBridge";
+import { isAnalysisPayload, isOllamaRateLimited, OLLAMA_MAX_BODY_BYTES } from "./lib/ollamaRequestGuard";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -46,6 +47,33 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
+async function readLimitedJson(request: Request): Promise<unknown> {
+  const contentLength = Number(request.headers.get("content-length") ?? 0);
+  if (contentLength > OLLAMA_MAX_BODY_BYTES) throw new Error("Request body is too large.");
+  if (!request.body) throw new Error("A JSON request body is required.");
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    totalBytes += value.byteLength;
+    if (totalBytes > OLLAMA_MAX_BODY_BYTES) {
+      await reader.cancel();
+      throw new Error("Request body is too large.");
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
@@ -54,12 +82,32 @@ export default {
         return Response.json(await getOllamaStatus());
       }
       if (url.pathname === "/api/ollama/analyze" && request.method === "POST") {
-        try {
-          return Response.json(await analyzeWithOllama(await request.json()));
-        } catch (error) {
+        const forwardedFor = request.headers.get("x-vercel-forwarded-for") ?? request.headers.get("x-forwarded-for") ?? "unknown";
+        const clientKey = forwardedFor.split(",")[0]?.trim() || "unknown";
+        if (isOllamaRateLimited(clientKey)) {
           return Response.json(
-            { error: error instanceof Error ? error.message : String(error) },
-            { status: 503 },
+            { error: "Analysis request limit reached. Please wait a minute and try again." },
+            { status: 429, headers: { "retry-after": "60", "cache-control": "no-store" } },
+          );
+        }
+        try {
+          const body = await readLimitedJson(request);
+          if (!isAnalysisPayload(body)) {
+            return Response.json({ error: "The analysis request is missing required telemetry fields." }, { status: 400 });
+          }
+          const result = await analyzeWithOllama(body as Parameters<typeof analyzeWithOllama>[0]);
+          return Response.json(result, { headers: { "cache-control": "no-store" } });
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          if (message === "Request body is too large.") {
+            return Response.json({ error: message }, { status: 413, headers: { "cache-control": "no-store" } });
+          }
+          if (error instanceof SyntaxError || message === "A JSON request body is required.") {
+            return Response.json({ error: "Provide a valid JSON analysis request." }, { status: 400 });
+          }
+          return Response.json(
+            { error: message },
+            { status: 503, headers: { "cache-control": "no-store" } },
           );
         }
       }

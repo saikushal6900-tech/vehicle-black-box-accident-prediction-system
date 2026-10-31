@@ -6,6 +6,7 @@ import { WebSocketServer } from "ws";
 
 const projectRoot = fileURLToPath(new URL("../", import.meta.url));
 const scenarioDir = join(projectRoot, "src/data/scenarios");
+const host = process.env["ECU_STREAM_HOST"] ?? "127.0.0.1";
 const port = Number(process.env["ECU_STREAM_PORT"] ?? 8765);
 const files = [
   "SIMULATED_animal_strike.csv",
@@ -55,7 +56,7 @@ for (const filename of files) {
   scenarios.set(slug, sampleAtFiveHz(parseRows(await readFile(join(scenarioDir, filename), "utf8"))));
 }
 
-const server = new WebSocketServer({ host: "127.0.0.1", port });
+const server = new WebSocketServer({ host, port });
 server.on("connection", (socket, request) => {
   const url = new URL(request.url ?? "/", `http://127.0.0.1:${port}`);
   const requested = url.searchParams.get("scenario") ?? "frontal_collision";
@@ -81,6 +82,6 @@ server.on("connection", (socket, request) => {
 });
 
 server.on("listening", () => {
-  console.log(`Synthetic ECU stream ready at ws://127.0.0.1:${port}/stream?scenario=frontal_collision`);
+  console.log(`Synthetic ECU stream ready at ws://${host}:${port}/stream?scenario=frontal_collision`);
   console.log(`Loaded ${scenarios.size} labeled EDR scenarios. Ctrl+C to stop.`);
 });

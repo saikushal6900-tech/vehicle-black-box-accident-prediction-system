@@ -1,14 +1,14 @@
 import React, { useState } from "react";
 import { useScrollProgress, useActiveSection, scrollToSection } from "@/hooks/use-scroll-animate";
 import type { Frame, LogEvent } from "@/lib/telemetry";
-import type { IncidentAnalysis } from "@/lib/incident";
+import type { IncidentReport } from "@/lib/incident";
 
 interface ScrollEffectsHUDProps {
   running: boolean;
   onToggleRunning: () => void;
   onReset: () => void;
   currentFrame: Frame;
-  report: IncidentAnalysis;
+  report: IncidentReport;
   sourceText: string;
 }
 

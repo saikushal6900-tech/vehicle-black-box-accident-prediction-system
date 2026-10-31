@@ -31,10 +31,10 @@ export function CursorAura() {
       if (event.pointerType === "touch") return;
       targetX = event.clientX;
       targetY = event.clientY;
-      aura.dataset.visible = "true";
+      aura.dataset["visible"] = "true";
       if (!raf) raf = requestAnimationFrame(tick);
     };
-    const leave = () => { aura.dataset.visible = "false"; };
+    const leave = () => { aura.dataset["visible"] = "false"; };
     window.addEventListener("pointermove", move, { passive: true });
     document.documentElement.addEventListener("pointerleave", leave);
 

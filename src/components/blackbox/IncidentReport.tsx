@@ -114,6 +114,7 @@ export function IncidentReportPanel({
   const isIncident = report.status === "incident" && report.severity !== "low";
   const isNearMiss = report.status === "incident" && report.severity === "low";
   const isInitializing = report.classificationLabel === "INSUFFICIENT TELEMETRY SAMPLES";
+  const riskScore = telemetry["riskScore"] ?? 0;
   const [ollama, setOllama] = useState<OllamaStatus | null>(null);
   const [assessment, setAssessment] = useState<OllamaPrediction | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
@@ -189,14 +190,14 @@ export function IncidentReportPanel({
       forecastLatched.current = false;
       return;
     }
-    if (telemetry.riskScore < 55) {
+    if (riskScore < 55) {
       forecastQueued.current = false;
       forecastLatched.current = false;
       if (lastAutoAssessmentKey.current === "risk-forecast") lastAutoAssessmentKey.current = null;
-    } else if (telemetry.riskScore >= 70 && !forecastLatched.current) {
+    } else if (riskScore >= 70 && !forecastLatched.current) {
       forecastQueued.current = true;
     }
-  }, [report.severity, report.status, telemetry.riskScore]);
+  }, [report.severity, report.status, riskScore]);
 
   // Cross-check each confirmed incident or rising high-risk episode once.
   useEffect(() => {
@@ -310,7 +311,7 @@ export function IncidentReportPanel({
 
         {(assessment || aiError || (ollama && !ollama.available) || (ollama?.available && !ollama.model)) && (
           <div className="incident-ai-review mt-3">
-            <div className="incident-ai-review-heading"><span>{isIncident ? "AI-assisted incident review" : isNearMiss ? "AI-assisted near-miss review" : telemetry.riskScore >= 70 ? "AI-assisted risk forecast" : "AI-assisted telemetry review"}</span>{assessment && <span>{Math.max(0, Math.min(100, Math.round(assessment.confidence)))}% model confidence</span>}</div>
+            <div className="incident-ai-review-heading"><span>{isIncident ? "AI-assisted incident review" : isNearMiss ? "AI-assisted near-miss review" : riskScore >= 70 ? "AI-assisted risk forecast" : "AI-assisted telemetry review"}</span>{assessment && <span>{Math.max(0, Math.min(100, Math.round(assessment.confidence)))}% model confidence</span>}</div>
             {assessment && <>
               <p className="incident-ai-finding">{assessment.prediction}</p>
               {assessment.evidence.length > 0 && <p className="incident-ai-evidence">{assessment.evidence.slice(0, 2).join(" · ")}</p>}
